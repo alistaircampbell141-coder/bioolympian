@@ -15,6 +15,7 @@ Then open `http://localhost:8000`. If the high-detail atlas is unavailable or ta
 
 ## Included
 
+- A six-step sign-up flow shown when the site first opens (name, email, phone, age, level of learning, how you found BioOlympian), one question per page with a progress bar, Back and Continue. The profile is saved in that browser's local storage only; the profile button in the top bar reopens it for editing. The flow lives in `onboarding.js`.
 - Interactive Three.js 3D reference atlas with male and female reference models, selectable body-system layers, orbit/zoom controls, structure selection, focus highlighting and breathing/heartbeat motion
 - Clicking a named model structure updates its field notes; the complete guide adds anatomy, physiology, system connections, Olympiad focus, common mix-ups, a self-check and further-reading links. Every organ key used in the system views has a dedicated guide; other selectable atlas meshes get study notes tailored to their tissue layer.
 - Eleven atlas views: circulatory, respiratory, nervous, digestive, immune, skeletal, muscular, urinary, endocrine, reproductive and integumentary; the integumentary view includes a layered skin cutaway in the built-in model
@@ -38,6 +39,6 @@ The same attribution appears in the site’s References & scope section. Read th
 
 ## Publishing notes
 
-The static page loads Three.js 0.160.0, Open Anatomy model files, and DM Sans / Manrope / DM Mono fonts from CDNs. Host `index.html` on any static host over HTTPS. CDN access is required for the interactive Three.js viewer and detailed atlas; if the model CDN is unavailable, the page shows its built-in schematic model. No user accounts or server-side storage are used; saved notes and quiz bests stay in that browser’s local storage.
+The static page loads Three.js 0.160.0, Open Anatomy model files, and Bricolage Grotesque / Atkinson Hyperlegible fonts from CDNs. Host `index.html` on any static host over HTTPS. CDN access is required for the interactive Three.js viewer and detailed atlas; if the model CDN is unavailable, the page shows its built-in schematic model. No server-side accounts or storage are used; the sign-up profile, saved notes and quiz bests stay in that browser’s local storage.
 
 The 2027 event hub prioritizes respiratory, digestive and immune systems and labels wider A&P content as supplemental. The Olympiad scope changes by season and may differ by division; check the linked official event page, current Rules Manual and posted clarifications. OpenStax *Anatomy & Physiology 2e* is linked in the reference shelf to support deeper reading in the current focus areas.
