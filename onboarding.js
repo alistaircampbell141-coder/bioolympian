@@ -71,6 +71,29 @@
       validate: v => (v ? '' : 'Choose an option to continue.')
     },
     {
+      key: 'goals',
+      title: 'What are you preparing for?',
+      help: 'Pick every competition or exam you’re working toward. We’ll shape BioOlympian around them.',
+      type: 'multi',
+      options: [
+        ['scioly', 'Science Olympiad', 'Anatomy & Physiology and other life science events'],
+        ['usabo', 'USA Biology Olympiad (USABO)', 'Open Exam, Semifinal and National Finals'],
+        ['ibo', 'International Biology Olympiad (IBO)', 'Or another national biology olympiad'],
+        ['isef', 'ISEF or a science fair', 'A research project in biology or medicine'],
+        ['brainbee', 'Brain Bee', 'Neuroscience competition'],
+        ['hosa', 'HOSA', 'Health science competitive events'],
+        ['apbio', 'AP or IB Biology', 'A course and its exam'],
+        ['mcat', 'MCAT or pre-med courses', 'Biology and physiology for medicine'],
+        ['learning', 'Not competing, just learning', 'Biology for its own sake'],
+        ['other', 'Something else', 'Tell us what you want to study']
+      ],
+      validate: (v, d) => {
+        if (!v.length) return 'Choose at least one option to continue.';
+        if (v.includes('other') && !(d.goalOther || '').trim()) return 'Tell us what you want to study, or untick “Something else”.';
+        return '';
+      }
+    },
+    {
       key: 'source',
       title: 'How did you find BioOlympian?',
       help: 'Thanks, this helps us reach more students.',
@@ -122,7 +145,7 @@
           '<span class="onboard-count" id="onboardCount" aria-live="polite"></span>' +
           '<button type="button" class="onboard-close" id="onboardClose" hidden>Cancel</button>' +
         '</div>' +
-        '<div class="onboard-progress" role="progressbar" aria-label="Sign-up progress" aria-valuemin="1" aria-valuemax="' + STEPS.length + '">' +
+        '<div class="onboard-progress" style="grid-template-columns:repeat(' + STEPS.length + ',1fr)" role="progressbar" aria-label="Sign-up progress" aria-valuemin="1" aria-valuemax="' + STEPS.length + '">' +
           STEPS.map(() => '<span></span>').join('') +
         '</div>' +
         '<form class="onboard-form" id="onboardForm" novalidate>' +
@@ -166,6 +189,9 @@
       const picked = form.querySelector('input[name="' + s.key + '"]:checked');
       return picked ? picked.value : '';
     }
+    if (s.type === 'multi') {
+      return [...form.querySelectorAll('input[name="' + s.key + '"]:checked')].map(i => i.value);
+    }
     return form.querySelector('#onboardInput').value;
   }
 
@@ -179,6 +205,17 @@
           '<label class="onboard-choice"><input type="radio" name="' + s.key + '" value="' + val + '"' + (value === val ? ' checked' : '') + '>' +
           '<span><b>' + esc(label) + '</b>' + (detail ? '<small>' + esc(detail) + '</small>' : '') + '</span></label>'
         ).join('') + '</div>';
+    } else if (s.type === 'multi') {
+      const chosen = Array.isArray(value) ? value : [];
+      field = '<fieldset class="onboard-choices onboard-multi" aria-describedby="onboardHelp onboardError"><legend class="sr-only">' + esc(s.title) + '</legend>' +
+        s.options.map(([val, label, detail]) =>
+          '<label class="onboard-choice is-check"><input type="checkbox" name="' + s.key + '" value="' + val + '"' + (chosen.includes(val) ? ' checked' : '') + '>' +
+          '<span><b>' + esc(label) + '</b>' + (detail ? '<small>' + esc(detail) + '</small>' : '') + '</span></label>'
+        ).join('') +
+        '<div class="onboard-other"' + (chosen.includes('other') ? '' : ' hidden') + '>' +
+          '<label for="onboardOther">What do you want to study?</label>' +
+          '<input class="onboard-input" id="onboardOther" type="text" maxlength="120" placeholder="e.g. genetics, the heart, how vaccines work" value="' + esc(data.goalOther || '') + '">' +
+        '</div></fieldset>';
     } else {
       field = '<input class="onboard-input" id="onboardInput" name="' + s.key + '" type="' + s.type + '"' +
         (s.autocomplete ? ' autocomplete="' + s.autocomplete + '"' : '') +
@@ -210,8 +247,17 @@
       input.focus();
       if (s.type !== 'number' && s.type !== 'email') input.setSelectionRange(input.value.length, input.value.length);
     } else {
-      body.querySelectorAll('input[type="radio"]').forEach(r => r.addEventListener('change', clearError));
-      (body.querySelector('input:checked') || body.querySelector('input[type="radio"]')).focus();
+      body.querySelectorAll('input[type="radio"],input[type="checkbox"]').forEach(r => r.addEventListener('change', clearError));
+      const other = body.querySelector('.onboard-other');
+      const otherBox = body.querySelector('input[value="other"]');
+      if (other && otherBox) {
+        otherBox.addEventListener('change', () => {
+          other.hidden = !otherBox.checked;
+          if (otherBox.checked) body.querySelector('#onboardOther').focus();
+        });
+        body.querySelector('#onboardOther').addEventListener('input', clearError);
+      }
+      (body.querySelector('input:checked') || body.querySelector('input[type="radio"],input[type="checkbox"]')).focus();
     }
   }
 
@@ -223,7 +269,11 @@
   function next() {
     const s = STEPS[step];
     const value = currentValue();
-    const problem = s.validate(value);
+    if (s.type === 'multi') {
+      const other = body.querySelector('#onboardOther');
+      data.goalOther = other && value.includes('other') ? other.value.trim() : '';
+    }
+    const problem = s.validate(value, data);
     if (problem) {
       body.querySelector('#onboardError').textContent = problem;
       body.querySelector('.onboard-step').classList.add('invalid');
@@ -231,7 +281,7 @@
       if (input) input.setAttribute('aria-invalid', 'true');
       return;
     }
-    data[s.key] = s.type === 'number' ? String(Number(value)) : value.trim();
+    data[s.key] = s.type === 'number' ? String(Number(value)) : Array.isArray(value) ? value : value.trim();
     if (step < STEPS.length - 1) { step++; renderStep('forward'); }
     else finish();
   }
@@ -240,7 +290,11 @@
     if (step === 0) return;
     const s = STEPS[step];
     const value = currentValue();
-    if (value) data[s.key] = value.trim();
+    if (Array.isArray(value)) {
+      data[s.key] = value;
+      const other = body.querySelector('#onboardOther');
+      if (other) data.goalOther = other.value.trim();
+    } else if (value) data[s.key] = value.trim();
     step--;
     renderStep('back');
   }
@@ -253,6 +307,7 @@
     });
     saveProfile(profile);
     applyProfile(profile);
+    document.dispatchEvent(new CustomEvent('bioolympian:profile', { detail: profile }));
     if (editing) { close(); toast('Profile saved'); return; }
 
     const name = firstName(profile.name);
@@ -265,10 +320,10 @@
     body.innerHTML =
       '<div class="onboard-step onboard-done enter-forward">' +
         '<h1 id="onboardTitle">Welcome, ' + esc(name) + '.</h1>' +
-        '<p class="onboard-help">Start with the 3D atlas, or jump to the three systems on this season’s event.</p>' +
+        '<p class="onboard-help">' + esc(doneMessage(profile)) + '</p>' +
         '<div class="onboard-done-actions">' +
-          '<button type="button" class="onboard-next" data-go="explore">Open the 3D atlas</button>' +
-          '<button type="button" class="onboard-back" data-go="event">See the 2027 event</button>' +
+          '<button type="button" class="onboard-next" data-go="event">See your plan</button>' +
+          '<button type="button" class="onboard-back" data-go="explore">Open the 3D atlas</button>' +
         '</div>' +
       '</div>';
     body.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => {
@@ -276,6 +331,13 @@
       location.hash = '#' + b.dataset.go;
     }));
     body.querySelector('[data-go]').focus();
+  }
+
+  function doneMessage(profile) {
+    const P = window.bioPersonalize;
+    if (!P) return 'Your study space is ready.';
+    const plan = P.describe(profile);
+    return 'We’ve set BioOlympian to ' + plan.tierName.toLowerCase() + ' difficulty and built your plan around ' + plan.trackList + '. You can change this anytime from your profile.';
   }
 
   function open(isEdit) {
